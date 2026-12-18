@@ -1,0 +1,50 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: titan-ai-db
+    environment:
+      POSTGRES_USER: titan
+      POSTGRES_PASSWORD: titan_secret
+      POSTGRES_DB: titan_ai
+    ports:
+      - "5432:5432"
+    volumes:
+      - titan_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U titan -d titan_ai"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: titan-ai-backend
+    environment:
+      DATABASE_URL: postgresql+psycopg2://titan:titan_secret@db:5432/titan_ai
+      SECRET_KEY: titan-ai-production-secret-change-me
+      CORS_ORIGINS: http://localhost:5173,http://localhost:3000
+      MODELS_DIR: /app/trained_models
+      DATASETS_DIR: /app/datasets
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./datasets:/app/datasets
+      - ./trained_models:/app/trained_models
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: titan-ai-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+
+volumes:
+  titan_pg_data:
